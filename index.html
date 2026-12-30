@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAFROSHAT ALNOOR</title>
+<meta name="description" content="دفتر محل مفروشات النور لإدارة المبيعات والمخزون.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2421;--mut:#66706b;--line:#dcdad2;--acc:#f2b705;--accink:#1d2421;--bad:#b3261e;--ok:#1f7a4d}
+@media (prefers-color-scheme:dark){:root{--bg:#14181a;--card:#1d2326;--ink:#eef0ec;--mut:#9aa39e;--line:#333b3f;--bad:#ff8a80;--ok:#6fd3a0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:17px;margin:0 0 10px}
+section.card,.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:10px}.stat small{color:var(--mut);display:block}.stat b{font-size:20px}
+nav{display:flex;gap:6px;margin-bottom:12px}nav button{flex:1}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:9px 12px;min-width:0}
+button{cursor:pointer}button.pri,nav button[aria-selected=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}
+button:disabled{opacity:.5}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{display:grid;gap:3px;font-size:13px;color:var(--mut)}label>*{color:var(--ink);font-size:16px}.full{grid-column:1/-1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}.row small{color:var(--mut);display:block}
+.low{color:var(--bad);font-weight:700}.plus{color:var(--ok);font-weight:700}
+#msg{min-height:24px;font-weight:700}
+#chat div{white-space:pre-wrap;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}#chat .me{background:var(--acc);color:var(--accink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips button{font-size:14px;padding:6px 10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>MAFROSHAT ALNOOR </h1>
+<div class="stats">
+<div class="stat"><small>دخل اليوم (د.ع)</small><b id="sDay">—</b></div>
+<div class="stat"><small>دخل الشهر (د.ع)</small><b id="sMonth">—</b></div>
+<div class="stat"><small>البلوكات الباقية</small><b id="sStock">—</b></div>
+</div>
+<div id="msg" role="status">جاري التحميل…</div>
+<section class="card" id="authBox">
+<h2>تسجيل الدخول</h2><p style="color:var(--mut);margin-top:0">سجّل دخولك للوصول إلى بيانات المحل.</p>
+<form id="authForm" class="form">
+<label class="full">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label>
+<label class="full">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required></label>
+<button class="pri" id="signInBtn">دخول</button><button type="button" id="signUpBtn">إنشاء حساب</button>
+</form><button type="button" id="signOutBtn" hidden>تسجيل الخروج</button></section>
+<nav id="appNav" hidden>
+<button data-t="sell" aria-selected="true">البيع</button>
+<button data-t="stock" aria-selected="false">المخزون</button>
+
+</nav>
+
+<div id="appContent" hidden>
+<div id="tab-sell">
+<section class="card"><h2>تسجيل عملية</h2>
+<form id="fTx" class="form">
+<label class="full">نوع العملية<select id="kind">
+<option value="sale">بيع بلوكات</option>
+<option value="add">وصول / إنتاج بلوكات</option>
+<option value="fix">تصحيح المخزون (نقص أو تلف)</option>
+<option value="income">دخل آخر (بدون بلوكات)</option>
+</select></label>
+<label class="full" id="lType">نوع الإسفنج<select id="type"></select></label>
+<label id="lQty">عدد البلوكات<input id="qty" type="number" min="1" step="1" inputmode="numeric"></label>
+<label id="lAmount">المبلغ الكلي (د.ع)<input id="amount" type="number" min="0" step="any" inputmode="decimal"></label>
+<label class="full">ملاحظة (اختياري)<input id="note" maxlength="120"></label>
+<button class="pri full" id="bTx" disabled>حفظ</button>
+</form></section>
+<section class="card"><h2>آخر العمليات</h2><div id="log"></div></section>
+</div>
+
+<div id="tab-stock" hidden>
+<section class="card"><h2>أنواع الإسفنج</h2><div id="types"></div></section>
+<section class="card"><h2 id="tTitle">إضافة نوع</h2>
+<form id="fType" class="form">
+<label class="full">الاسم<input id="name" maxlength="60" placeholder="مثلاً: إسفنج ضغط عالي"></label>
+<label>القياس / الكثافة<input id="size" maxlength="60" placeholder="200×100×10"></label>
+<label>سعر البلوك (د.ع)<input id="price" type="number" min="0" step="any" inputmode="decimal"></label>
+<label id="lStart">العدد الموجود حالياً<input id="start" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>نبهني إذا صار أقل من أو يساوي<input id="low" type="number" min="0" step="1" inputmode="numeric" placeholder="5"></label>
+<button class="pri" id="bType" disabled>حفظ النوع</button>
+<button type="button" id="bCancel" hidden>إلغاء</button>
+</form></section>
+</div>
+
+</div>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// ضع بيانات مشروعك هنا من Supabase > Project Settings > API
+const SUPABASE_URL = 'https://ousuirjrrprkmsgiittd.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_kGsvC8eFlJvfp3O7V2kLDA_mEL76l9L';
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'low':'plus'};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const NAMES={sale:'بيع',add:'وصول',fix:'تصحيح',income:'دخل آخر'};
+let types=[], transactions=[], editing=null, currentUser=null;
+
+const live=()=>types.filter(t=>!t.hidden);
+const entries=()=>transactions.filter(x=>!x.deleted_at).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+const stockOf=(id,list=entries())=>list.reduce((s,x)=>x.type_id!==id?s:s+(x.kind==='add'?x.qty:(x.kind==='sale'||x.kind==='fix'?-x.qty:0)),0);
+
+function showApp(user){
+  currentUser=user;
+  const signed=!!user;
+  $('authBox').hidden=signed;
+  $('appNav').hidden=!signed;
+  $('appContent').hidden=!signed;
+  $('signOutBtn').hidden=!signed;
+  if(signed) loadData();
+}
+async function loadData(){
+  say('جاري تحميل البيانات…');
+  const [tRes,xRes]=await Promise.all([
+    supabase.from('types').select('*').order('created_at'),
+    supabase.from('transactions').select('*').order('created_at',{ascending:false}).limit(1000)
+  ]);
+  if(tRes.error||xRes.error){say('تعذر تحميل البيانات: '+(tRes.error?.message||xRes.error?.message),true);return}
+  types=tRes.data||[];transactions=xRes.data||[];
+  $('bTx').disabled=false;$('bType').disabled=false;
+  say('متصل بقاعدة البيانات ✓');render();
+}
+
+function localDate(value){
+  const d = new Date(value);
+  const p = n => String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+
+function render(){
+  const list = entries();
+  const d = today();
+  const m = d.slice(0,7);
+
+  const sum = rows =>
+    rows.filter(x => x.kind==='sale' || x.kind==='income')
+    .reduce((s,x) => s+Number(x.amount||0),0);
+
+  $('sDay').textContent = fmt(sum(list.filter(x => localDate(x.created_at)===d)));
+  $('sMonth').textContent = fmt(sum(list.filter(x => localDate(x.created_at).slice(0,7)===m)));
+  $('sStock').textContent = fmt(live().reduce((s,t)=>s+stockOf(t.id,list),0));
+
+  const sel = $('type');
+  const keep = sel.value;
+  sel.replaceChildren();
+
+  live().forEach(t=>{
+    const o = el('option',t.name+(t.size?' — '+t.size:'')+' (باقي '+stockOf(t.id,list)+')');
+    o.value = t.id;
+    sel.append(o);
+  });
+
+  if(live().some(t=>t.id===keep)) sel.value=keep;
+
+  const box = $('types');
+  box.replaceChildren();
+
+  if(!live().length) box.append(el('p','ماكو أنواع بعد. أضف أول نوع من الخانة الجوه.'));
+
+  live().forEach(t=>{
+    const n=stockOf(t.id,list);
+    const r=el('div',null,'row');
+    const a=el('div');
+
+    a.append(el('b',t.name),el('small',[t.size,fmt(t.price)+' د.ع'].filter(Boolean).join(' · ')));
+
+    const c=el('span',fmt(n)+' بلوك'+(n<=t.low?' ⚠️':''),n<=t.low?'low':'');
+    const e=el('button','تعديل');
+    e.onclick=()=>edit(t.id);
+
+    const x=el('button','إخفاء');
+    x.onclick=()=>confirmTap(x,async()=>{
+      const {error}=await supabase.from('types').update({hidden:true}).eq('id',t.id);
+      if(error) say('تعذر إخفاء النوع: '+error.message,true);
+      else {say('تم إخفاء النوع');await loadData()}
+    });
+
+    const g=el('div');
+    g.style.cssText='display:flex;gap:6px;align-items:center';
+    g.append(c,e,x);
+    r.append(a,g);
+    box.append(r);
+  });
+
+  const log=$('log');
+  log.replaceChildren();
+
+  if(!list.length) log.append(el('p','ماكو عمليات مسجلة.'));
+
+  list.slice(0,50).forEach(x=>{
+    const r=el('div',null,'row');
+    const a=el('div');
+    const typeName=x.type_id?(types.find(t=>t.id===x.type_id)?.name||'?'):'';
+
+    a.append(
+      el('b',NAMES[x.kind]+(x.type_id?' · '+typeName+' × '+x.qty:'')),
+      el('small',localDate(x.created_at)+(x.note?' · '+x.note:''))
+    );
+
+    const g=el('div');
+    g.style.cssText='display:flex;gap:8px;align-items:center';
+
+    if(x.amount) g.append(el('span',fmt(x.amount),'plus'));
+
+    const b=el('button','إلغاء');
+    b.onclick=()=>confirmTap(b,async()=>{
+      const {error}=await supabase.from('transactions')
+        .update({deleted_at:new Date().toISOString()})
+        .eq('id',x.id);
+
+      if(error) say('تعذر إلغاء العملية: '+error.message,true);
+      else {say('انلغت العملية');await loadData()}
+    });
+
+    g.append(b);
+    r.append(a,g);
+    log.append(r);
+  });
+}
+
+function confirmTap(b,fn){if(b.dataset.sure){fn();return}b.dataset.sure=1;const old=b.textContent;b.textContent='متأكد؟';setTimeout(()=>{delete b.dataset.sure;b.textContent=old},3000)}
+function fields(){const k=$('kind').value;$('lType').hidden=$('lQty').hidden=k==='income';$('lAmount').hidden=k==='add'||k==='fix'}
+function autoPrice(){const t=types.find(t=>t.id===$('type').value);if($('kind').value==='sale'&&t&&+$('qty').value>0)$('amount').value=t.price*+$('qty').value}
+$('kind').onchange=()=>{fields();$('amount').value='';autoPrice()};
+$('type').onchange=autoPrice;$('qty').oninput=autoPrice;
+
+$('fTx').onsubmit=async ev=>{
+  ev.preventDefault();
+  const k=$('kind').value,type=$('type').value,qty=+$('qty').value,amount=+$('amount').value,note=$('note').value.trim();
+  if(k!=='income'&&!types.some(t=>t.id===type&&!t.hidden))return say('أضف نوع إسفنج أولاً من تبويب المخزون',true);
+  if(k!=='income'&&(!Number.isInteger(qty)||qty<1))return say('اكتب عدد البلوكات (رقم صحيح)',true);
+  if((k==='sale'||k==='income')&&!(amount>0))return say('اكتب المبلغ',true);
+  $('bTx').disabled=true;
+  const {error}=await supabase.rpc('create_shop_transaction',{p_kind:k,p_type_id:k==='income'?null:type,p_qty:k==='income'?null:qty,p_amount:(k==='sale'||k==='income')?amount:null,p_note:note||null});
+  if(error)say(error.message.includes('INSUFFICIENT_STOCK')?'الكمية المطلوبة أكبر من المخزون المتاح':('ما انحفظت العملية: '+error.message),true);
+  else{$('qty').value=$('amount').value=$('note').value='';say('انحفظت العملية ✓');await loadData()}
+  $('bTx').disabled=false;
+};
+function edit(id){const t=types.find(t=>t.id===id);if(!t)return;editing=id;$('name').value=t.name;$('size').value=t.size||'';$('price').value=t.price;$('low').value=t.low;$('tTitle').textContent='تعديل: '+t.name;$('lStart').hidden=true;$('bCancel').hidden=false;$('name').focus()}
+function resetType(){editing=null;$('fType').reset();$('tTitle').textContent='إضافة نوع';$('lStart').hidden=false;$('bCancel').hidden=true}
+$('bCancel').onclick=resetType;
+$('fType').onsubmit=async ev=>{
+  ev.preventDefault();
+  const name=$('name').value.trim(),price=+$('price').value,start=+$('start').value,low=$('low').value===''?5:+$('low').value;
+  if(!name)return say('اكتب اسم النوع',true);
+  if(!(price>=0)||(!editing&&(!Number.isInteger(start)||start<0))||!(low>=0))return say('تأكد من الأرقام',true);
+ const data={
+  owner_id:currentUser.id,
+  name,
+  size:$('size').value.trim(),
+  price,
+  low
+};
+  $('bType').disabled=true;
+  let result;
+  if(editing) result=await supabase.from('types').update(data).eq('id',editing);
+  else {
+    result=await supabase.from('types').insert(data).select('id').single();
+    if(!result.error&&start>0){
+      const {error}=await supabase.rpc('create_shop_transaction',{p_kind:'add',p_type_id:result.data.id,p_qty:start,p_amount:null,p_note:'العدد الأولي'});
+      if(error)result={error};
+    }
+  }
+  if(result.error)say('ما انحفظ النوع: '+result.error.message,true);
+  else{resetType();say('انحفظ النوع ✓');await loadData()}
+  $('bType').disabled=false;
+};
+$('authForm').onsubmit=async e=>{
+  e.preventDefault();
+  const email=$('authEmail').value.trim();
+  const password=$('authPassword').value;
+
+  const {error}=await supabase.auth.signInWithPassword({email,password});
+
+  if(error) say('تعذر الدخول: '+error.message,true);
+};
+
+$('signUpBtn').onclick=async()=>{
+  const email=$('authEmail').value.trim();
+  const password=$('authPassword').value;
+
+  if(!email || password.length<6){
+    say('أدخل بريداً إلكترونياً وكلمة مرور من 6 أحرف على الأقل.',true);
+    return;
+  }
+
+  const {data,error}=await supabase.auth.signUp({email,password});
+
+  if(error){
+    say('تعذر إنشاء الحساب: '+error.message,true);
+  }else{
+    say(data.session?'تم إنشاء الحساب والدخول ✓':'تم إنشاء الحساب. افحص بريدك لتأكيده ثم سجّل الدخول.');
+  }
+};
+document.querySelectorAll('#appNav button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('#appNav button').forEach(o=>{
+      o.setAttribute('aria-selected',o===b);
+      $('tab-'+o.dataset.t).hidden=o!==b;
+    });
+  };
+});
+$('signOutBtn').onclick=async()=>{const {error}=await supabase.auth.signOut();if(error)say(error.message,true);else showApp(null)};
+(async()=>{
+  if(SUPABASE_URL.includes('PASTE_')||SUPABASE_ANON_KEY.includes('PASTE_')){
+    say('أدخل رابط المشروع والمفتاح العام في إعدادات الملف أولاً.',true);
+    return;
+  }
+  const {data:{session}}=await supabase.auth.getSession();
+  showApp(session?.user||null);
+  supabase.auth.onAuthStateChange((_event,session)=>showApp(session?.user||null));
+})();
+</script>
+</body>
+</html>
